@@ -7,8 +7,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 
 public final class Route {
+
+    private static final Pattern ESCAPE = Pattern.compile("%([0-9a-fA-F]{2})");
 
     private final String method;
     private final String[] segments;
@@ -34,8 +37,17 @@ public final class Route {
         return handler;
     }
 
-    Optional<Map<String, String>> matchPath(String path) {
-        String[] actual = path.split("/", -1);
+    static String[] pathSegments(String rawPath) {
+        String path = ESCAPE.matcher(rawPath).replaceAll(match -> {
+            char c = (char) Integer.parseInt(match.group(1), 16);
+            boolean unreserved = c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
+                    || c >= '0' && c <= '9' || "-._~".indexOf(c) >= 0;
+            return unreserved ? String.valueOf(c) : match.group();
+        });
+        return path.split("/", -1);
+    }
+
+    Optional<Map<String, String>> matchPath(String[] actual) {
         if (segments.length != actual.length) {
             return Optional.empty();
         }

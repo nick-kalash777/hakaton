@@ -1,6 +1,22 @@
 # Примеры запросов и ответов
 
-Последовательный прогон сценариев на чистой базе. Тела запросов лежат в папке [examples](../examples).
+Разделы 1–13 выполняются последовательно на одной базе. **Не используйте базу быстрой проверки из README:** там V1 уже закрыта. Раздел 14 — отдельный прогон. Все команды выполняйте из корня проекта после [сборки](../README.md). Тела запросов лежат в [examples](../examples).
+
+Остановите ранее запущенный сервис (`Ctrl+C`). Один раз перед разделом 1 задайте путь к новому файлу и запустите сервер. Сохраните этот терминал для перезапуска в разделе 13.
+
+```powershell
+# Windows PowerShell
+$env:DB_PATH = "data/full-$([guid]::NewGuid()).db"
+java -jar target/hiring-service.jar
+```
+
+```bash
+# macOS / Linux
+export DB_PATH="$(mktemp -d)/full.db"
+java -jar target/hiring-service.jar
+```
+
+Запросы выполняйте во втором терминале. **На macOS/Linux заменяйте `curl.exe` на `curl`** во всех блоках. На свежей базе присвоенные ID совпадут с примерами. Если выполняете отдельные шаги на своих данных, подставляйте возвращённые `vacancy_id`, `candidate_id` и `application_id` в URL и JSON.
 
 ## 1. Создание вакансии и кандидата
 
@@ -397,8 +413,10 @@ curl.exe -sS -H "X-Role: recruiter" http://localhost:8080/analytics/vacancies
 **Выгрузка кандидатур по V1 в CSV:**
 
 ```powershell
-curl.exe -sS -H "X-Role: recruiter" http://localhost:8080/vacancies/V1/applications/csv
+curl.exe -sS -H "X-Role: recruiter" -o applications-V1.csv http://localhost:8080/vacancies/V1/applications/csv
 ```
+
+Файл `applications-V1.csv` появится в текущем каталоге. Содержимое в UTF-8:
 
 ```csv
 "application_id","candidate_id","candidate_name","status"
@@ -408,7 +426,26 @@ curl.exe -sS -H "X-Role: recruiter" http://localhost:8080/vacancies/V1/applicati
 
 ## 13. Сохранность после перезапуска
 
-После перезапуска сервиса (`java -jar target/hiring-service.jar`) запросы `GET /vacancies`, `GET /applications/A1/history` и `GET /applications/A1/checklist` вернут те же данные.
+После разделов 1–12 выполните блок ниже и сохраните ответы. Затем в терминале сервера нажмите `Ctrl+C`, дождитесь завершения процесса и **в том же терминале** выполните только `java -jar target/hiring-service.jar`. Не задавайте `DB_PATH` заново. Сверьте путь к БД в журнале запуска. Повторите этот же блок после старта:
+
+```powershell
+curl.exe -sS -H "X-Role: recruiter" http://localhost:8080/vacancies/V3
+curl.exe -sS -H "X-Role: recruiter" http://localhost:8080/candidates/K4
+curl.exe -sS -H "X-Role: recruiter" http://localhost:8080/vacancies/V1
+curl.exe -sS -H "X-Role: recruiter" http://localhost:8080/applications/A1/history
+curl.exe -sS -H "X-Role: recruiter" http://localhost:8080/applications/A1/checklist
+curl.exe -sS -H "X-Role: recruiter" http://localhost:8080/applications/A2/history
+```
+
+Все шесть запросов должны вернуть `200` и попарно одинаковые данные до и после перезапуска:
+
+| Объект | Что сверить |
+|---|---|
+| V3 и K4 | Полные карточки из раздела 1: открытая вакансия «Go-разработчик» с бюджетом `180000.5` и Мария с ожиданиями `170000` |
+| V1 | Статус `closed` |
+| История A1 | Четыре события `proposed → accepted → offer_confirmed → started`, все значения `changed_at` остались прежними |
+| Чек-лист A1 | Четыре пункта, только `visa` имеет `completed: true` |
+| История A2 | Два события `proposed → rejected`, причина «Недостаточно опыта» |
 
 ## 14. Независимая проверка переходов после закрытия
 
@@ -417,6 +454,12 @@ curl.exe -sS -H "X-Role: recruiter" http://localhost:8080/vacancies/V1/applicati
 ```powershell
 $env:DB_PATH = "data/freeze-$([guid]::NewGuid()).db"
 java -jar target/hiring-service.jar
+```
+
+На macOS/Linux вместо блока PowerShell:
+
+```bash
+DB_PATH="$(mktemp -d)/freeze.db" java -jar target/hiring-service.jar
 ```
 
 В другом окне из корня проекта создайте две кандидатуры и подтвердите офер только для A1:

@@ -19,6 +19,18 @@ class AccessTest extends ApiTestBase {
     }
 
     @Test
+    void normalizesUnreservedPathEscapesWithoutChangingAccessOrSegmentBoundaries() {
+        assertEquals(get(C1, "/vacancies/V1").json(), get(C1, "/%76acancies/%56%31").json());
+        assertEquals(200, get(RECRUITER, "/vacancies/%561").status());
+        assertEquals(200, get(C1, "/candidates/%4b1").status());
+        assertRejectedWithoutChanges(403, C2, "GET", "/vacancies/%561", "");
+        assertRejectedWithoutChanges(403, C2, "POST", "/applications/%411/accept", "");
+        assertRejectedWithoutChanges(404, C1, "POST", "/applications/A1%2Faccept", "");
+        assertRejectedWithoutChanges(404, C1, "GET", "/vacancies/%25561", "");
+        assertEquals("accepted", post(C1, "/applications/%411/accept").text("/status"));
+    }
+
+    @Test
     void rejectsAmbiguousIdentityBeforeWriting() {
         String vacancy = """
                 {"title":"QA","specialization":"QA","min_experience_years":0,"salary_budget_max":1}""";
@@ -50,7 +62,7 @@ class AccessTest extends ApiTestBase {
 
     @Test
     void returns405ForUnsupportedMethodOnExistingPath() {
-        List<String> before = databaseSnapshot();
+        var before = databaseSnapshot();
         ApiResponse response = send(RECRUITER, "DELETE", "/vacancies", "");
 
         assertEquals(405, response.status());

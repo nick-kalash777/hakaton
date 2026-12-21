@@ -22,6 +22,8 @@ import java.util.function.Supplier;
 public final class Database {
 
     private static final int BUSY_TIMEOUT_MILLIS = 5000;
+    private static final List<String> REBUILT_TABLES = List.of(
+            "companies", "vacancies", "candidates", "application_history", "relocation_items");
 
     private final SQLiteDataSource readDataSource;
     private final SQLiteDataSource writeDataSource;
@@ -36,27 +38,34 @@ public final class Database {
     public void initialize() {
         enableWalMode();
         inWriteTransaction(() -> {
-            boolean legacyAmounts = exists("""
-                    SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'vacancies'
-                    AND sql LIKE '%CAST(salary_budget_max AS REAL)%'
-                    """);
-            if (legacyAmounts) {
-                update("PRAGMA defer_foreign_keys = ON");
-                update("CREATE TEMP TABLE old_vacancies AS SELECT * FROM vacancies");
-                update("CREATE TEMP TABLE old_candidates AS SELECT * FROM candidates");
-                update("DROP TABLE vacancies");
-                update("DROP TABLE candidates");
-            }
-            runSqlScript("/schema.sql");
-            if (legacyAmounts) {
-                update("INSERT INTO vacancies SELECT * FROM old_vacancies");
-                update("INSERT INTO candidates SELECT * FROM old_candidates");
-            }
+            initializeSchema();
             if (!exists("SELECT 1 FROM companies LIMIT 1")) {
                 runSqlScript("/seed.sql");
             }
             return null;
         });
+    }
+
+    private void initializeSchema() {
+        int version = queryFirst("PRAGMA user_version", rs -> rs.getInt(1)).orElseThrow();
+        boolean migrate = version == 0 && exists(
+                "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'vacancies'");
+        if (migrate) {
+            update("PRAGMA defer_foreign_keys = ON");
+            for (String table : REBUILT_TABLES) {
+                update("CREATE TEMP TABLE old_" + table + " AS SELECT * FROM " + table);
+                update("DROP TABLE " + table);
+            }
+        }
+        runSqlScript("/schema.sql");
+        if (migrate) {
+            for (String table : REBUILT_TABLES) {
+                update("INSERT INTO " + table + " SELECT * FROM old_" + table);
+            }
+        }
+        if (version == 0) {
+            update("PRAGMA user_version = 1");
+        }
     }
 
     public <T> T inReadTransaction(Supplier<T> work) {

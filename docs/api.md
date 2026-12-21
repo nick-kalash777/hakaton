@@ -3,6 +3,8 @@
 Базовый URL: `http://localhost:8080`.
 Формат запросов и ответов — JSON в UTF-8 (`snake_case`), кроме выгрузки CSV. Примеры запросов и ответов — в [examples.md](examples.md).
 
+В пути допускается процентное кодирование букв ASCII, цифр и `-._~`: `/vacancies/%561` эквивалентен `/vacancies/V1`. Закодированный `/` (`%2F`) не разделяет сегменты пути.
+
 ## Роли и заголовки
 
 | Заголовок | Значение |
@@ -61,9 +63,18 @@
 - **Элемент подбора:** `candidate`, `score` (`0..3`), `criteria` — массив из 3 объектов `{criterion, score, explanation}`.
 - **Запись истории:** `from_status` (`null` при создании), `to_status`, `actor_role`, `reason`, `changed_at` (ISO-8601 UTC).
 - **Пункт чек-листа:** `item_code`, `item_name`, `completed`. Коды: `work_permit` («разрешение на работу»), `visa` («виза»), `housing` («жильё»), `settlement` («первичное обустройство»).
-- **Сводка:** `{"vacancies": {"open", "closed"}, "applications": {"proposed", "accepted", "rejected", "offer_confirmed", "started"}}`.
+- **Сводка:** количество вакансий и кандидатур по текущим статусам. Для каждого статуса возвращается целое число, включая ноль.
 - **Аналитика по вакансиям:** массив `{vacancy_id, title, applications_count}`.
 - **CSV-выгрузка:** `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="applications-{id}.csv"`, RFC 4180, колонки `application_id`, `candidate_id`, `candidate_name`, `status`.
+
+Пример `GET /analytics/summary` для рекрутера на чистой базе (`200`):
+
+```json
+{
+  "vacancies": {"open": 2, "closed": 0},
+  "applications": {"proposed": 0, "accepted": 0, "rejected": 0, "offer_confirmed": 0, "started": 0}
+}
+```
 
 ## Ошибки
 

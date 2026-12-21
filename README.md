@@ -37,7 +37,7 @@ java -jar target/hiring-service.jar
 
 ## База данных и конфигурация
 
-При первом запуске создаётся `data/hiring.db`, применяются [schema.sql](src/main/resources/schema.sql) и стартовые данные из [seed.sql](src/main/resources/seed.sql). При перезапусках данные сохраняются. Чтобы сбросить БД, остановите сервис и удалите папку `data/`.
+При первом запуске создаётся `data/hiring.db`, применяются [schema.sql](src/main/resources/schema.sql) и стартовые данные из [seed.sql](src/main/resources/seed.sql). При перезапусках данные сохраняются. Для нового прогона остановите сервис и укажите в `DB_PATH` новое имя файла.
 
 | Переменная | По умолчанию | Описание |
 |---|---|---|
@@ -59,7 +59,22 @@ java -jar target/hiring-service.jar
 
 ## Быстрая проверка
 
-Роль передаётся в заголовках `X-Role` (`recruiter` или `company`) и `X-Company-Id` (для `company`). Примеры JSON лежат в папке [examples](examples).
+Быстрая проверка закрывает V1. Для неё и для [подробных сценариев](docs/examples.md) нужны **разные чистые БД**. Остановите предыдущий процесс (`Ctrl+C`) и запустите собранный JAR из корня проекта с новым файлом:
+
+```powershell
+# Windows PowerShell
+$env:DB_PATH = "data/quick-$([guid]::NewGuid()).db"
+java -jar target/hiring-service.jar
+```
+
+```bash
+# macOS / Linux
+DB_PATH="$(mktemp -d)/quick.db" java -jar target/hiring-service.jar
+```
+
+В другом терминале из корня проекта выполните запросы ниже. На macOS/Linux замените `curl.exe` на `curl`. Роль передаётся в заголовках `X-Role` (`recruiter` или `company`) и `X-Company-Id` (для `company`). Примеры JSON лежат в папке [examples](examples).
+
+На чистой базе предложение вернёт `201` и `application_id` со значением `A1`. На существующей базе используйте фактический `application_id` из ответа вместо `A1`. При `409` начните с новой базы, чтобы не изменить другую кандидатуру.
 
 ```powershell
 curl.exe -sS -H "X-Role: recruiter" http://localhost:8080/vacancies/V1/matches
@@ -83,4 +98,4 @@ curl.exe -sS -X POST -H "X-Role: recruiter" http://localhost:8080/vacancies/V1/c
 ./mvnw test
 ```
 
-В проекте 138 тестов. Интеграционные тесты запускают сервер на случайном порту с временной БД и не затрагивают `data/hiring.db`.
+В проекте 157 тестов. Интеграционные тесты запускают сервер на случайном порту с временной БД и не затрагивают `data/hiring.db`.

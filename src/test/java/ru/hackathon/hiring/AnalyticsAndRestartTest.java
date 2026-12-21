@@ -73,8 +73,43 @@ class AnalyticsAndRestartTest extends ApiTestBase {
     }
 
     @Test
+    void countsOnlyTheCurrentStageOfEachApplication() {
+        var otherCompany = get(C1, "/analytics/summary").json();
+        assertCurrentStage("proposed");
+        assertEquals(200, post(C2, "/applications/A3/accept").status());
+        assertCurrentStage("accepted");
+        assertEquals(otherCompany, get(C1, "/analytics/summary").json());
+        assertEquals(200, post(C2, "/applications/A3/confirm-offer").status());
+        assertCurrentStage("offer_confirmed");
+        assertEquals(otherCompany, get(C1, "/analytics/summary").json());
+        assertEquals(200, post(RECRUITER, "/applications/A3/start").status());
+        assertCurrentStage("started");
+        assertEquals(otherCompany, get(C1, "/analytics/summary").json());
+    }
+
+    private void assertCurrentStage(String stage) {
+        assertEquals(List.of(stage), rows("SELECT status FROM applications WHERE vacancy_id = 'V2'"));
+        var company = get(C2, "/analytics/summary").json().path("applications");
+        var recruiter = get(RECRUITER, "/analytics/summary").json().path("applications");
+        for (String status : List.of("proposed", "accepted", "offer_confirmed", "started", "rejected")) {
+            int expected = status.equals(stage) ? 1 : 0;
+            assertEquals(expected, company.path(status).asInt(-1), status);
+            int fromV1 = status.equals("started") || status.equals("rejected") ? 1 : 0;
+            assertEquals(expected + fromV1, recruiter.path(status).asInt(-1), status);
+        }
+    }
+
+    @Test
     void keepsAllDataAfterRestart() throws IOException {
-        List<String> before = databaseSnapshot();
+        String vacancyBody = """
+                {"title":"Аналитик","specialization":"BA","min_experience_years":1,"salary_budget_max":100000}""";
+        String candidateBody = """
+                {"name":"Мария","specialization":"BA","experience_years":2,"salary_expectation":90000}""";
+        var vacancy = post(C1, "/vacancies", vacancyBody);
+        var candidate = post(RECRUITER, "/candidates", candidateBody);
+        assertEquals("V3", vacancy.text("/vacancy_id"));
+        assertEquals("K4", candidate.text("/candidate_id"));
+        var before = databaseSnapshot();
         var history = get(RECRUITER, "/applications/A1/history").json();
         var checklist = get(RECRUITER, "/applications/A1/checklist").json();
 
@@ -84,9 +119,10 @@ class AnalyticsAndRestartTest extends ApiTestBase {
         assertEquals(history, get(RECRUITER, "/applications/A1/history").json());
         assertEquals(checklist, get(RECRUITER, "/applications/A1/checklist").json());
         assertEquals("closed", get(C1, "/vacancies/V1").text("/status"));
-        assertEquals("V3", post(C1, "/vacancies", """
-                {"title":"Аналитик","specialization":"BA","min_experience_years":1,"salary_budget_max":100000}""")
-                .text("/vacancy_id"));
+        assertEquals(vacancy.json(), get(C1, "/vacancies/V3").json());
+        assertEquals(candidate.json(), get(RECRUITER, "/candidates/K4").json());
+        assertEquals("V4", post(C1, "/vacancies", vacancyBody).text("/vacancy_id"));
+        assertEquals("K5", post(RECRUITER, "/candidates", candidateBody).text("/candidate_id"));
     }
 
     @Test

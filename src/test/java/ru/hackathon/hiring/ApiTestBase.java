@@ -20,7 +20,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -33,8 +35,10 @@ abstract class ApiTestBase {
 
     private static final HttpClient CLIENT = HttpClient.newHttpClient();
     private static final ObjectMapper MAPPER = new ObjectMapper();
-    private static final List<String> TABLES = List.of(
-            "companies", "vacancies", "candidates", "applications", "application_history", "relocation_items");
+    private static final Map<String, String> PRIMARY_KEYS = Map.of(
+            "companies", "company_id", "vacancies", "vacancy_id", "candidates", "candidate_id",
+            "applications", "application_id", "application_history", "id",
+            "relocation_items", "application_id, item_code");
 
     @TempDir
     Path directory;
@@ -98,7 +102,7 @@ abstract class ApiTestBase {
 
     void assertRejectedWithoutChanges(int status, String actor, String method, String path, String body,
             String... extraHeaders) {
-        List<String> before = databaseSnapshot();
+        var before = databaseSnapshot();
         ApiResponse response = send(actor, method, path, body, extraHeaders);
         assertEquals(status, response.status(), method + " " + path + " " + body + " -> " + response.body());
         assertFalse(response.json().at("/error/message").asText().isBlank());
@@ -113,27 +117,42 @@ abstract class ApiTestBase {
         }
     }
 
-    List<String> databaseSnapshot() {
-        List<String> rows = new ArrayList<>();
-        TABLES.forEach(table -> rows.addAll(rows("SELECT * FROM " + table)));
-        return rows;
+    Map<String, List<List<Object>>> databaseSnapshot() {
+        Map<String, List<List<Object>>> snapshot = new HashMap<>();
+        try (Connection connection = connect(); Statement statement = connection.createStatement()) {
+            connection.setAutoCommit(false);
+            for (var table : PRIMARY_KEYS.entrySet()) {
+                String sql = "SELECT * FROM " + table.getKey() + " ORDER BY " + table.getValue();
+                snapshot.put(table.getKey(), readRows(statement, sql));
+            }
+            return snapshot;
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     List<String> rows(String sql) {
-        try (Connection connection = connect();
-                Statement statement = connection.createStatement();
-                ResultSet result = statement.executeQuery(sql)) {
-            List<String> rows = new ArrayList<>();
-            while (result.next()) {
-                List<String> cells = new ArrayList<>();
-                for (int i = 1; i <= result.getMetaData().getColumnCount(); i++) {
-                    cells.add(result.getString(i));
-                }
-                rows.add(String.join("|", cells.stream().map(String::valueOf).toList()));
-            }
-            return rows;
+        try (Connection connection = connect(); Statement statement = connection.createStatement()) {
+            return readRows(statement, sql).stream()
+                    .map(row -> String.join("|", row.stream().map(String::valueOf).toList()))
+                    .toList();
         } catch (SQLException e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    private List<List<Object>> readRows(Statement statement, String sql) throws SQLException {
+        try (ResultSet result = statement.executeQuery(sql)) {
+            int columns = result.getMetaData().getColumnCount();
+            List<List<Object>> rows = new ArrayList<>();
+            while (result.next()) {
+                List<Object> cells = new ArrayList<>(columns);
+                for (int i = 1; i <= columns; i++) {
+                    cells.add(result.getObject(i));
+                }
+                rows.add(cells);
+            }
+            return rows;
         }
     }
 

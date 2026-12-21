@@ -3,6 +3,8 @@ package ru.hackathon.hiring.persistence;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.file.Path;
 
@@ -41,8 +43,47 @@ class DatabaseTest {
     }
 
     @Test
+    void requiresRejectionReasonInDatabase() {
+        db.inWriteTransaction(() -> {
+            db.update("INSERT INTO applications VALUES ('A1','V1','K1','rejected')");
+            return null;
+        });
+        for (String reason : new String[]{null, "", " \t\u0085\u00a0\u3000"}) {
+            assertThrows(PersistenceException.class, () -> db.inWriteTransaction(() -> {
+                db.update("""
+                        INSERT INTO application_history (application_id, from_status, to_status, actor_role, reason, changed_at)
+                        VALUES ('A1','proposed','rejected','company',?,'2026-12-01T10:00:00Z')
+                        """, reason);
+                return null;
+            }));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "UPDATE candidates SET name = '  ' || char(9)",
+        "UPDATE candidates SET specialization = char(133,160,8239)",
+        "UPDATE vacancies SET title = char(10,13)",
+        "UPDATE vacancies SET specialization = char(12288)",
+        "UPDATE candidates SET experience_years = 1.5",
+        "UPDATE vacancies SET min_experience_years = 0.1",
+        "UPDATE candidates SET experience_years = 'unknown'",
+        "UPDATE vacancies SET min_experience_years = 2147483648",
+        "UPDATE candidates SET salary_expectation = '100xyz'",
+        "UPDATE vacancies SET salary_budget_max = '100 '",
+        "UPDATE candidates SET salary_expectation = '0.00e4'"
+    })
+    void rejectsInvalidCardsInDirectSql(String sql) {
+        assertThrows(PersistenceException.class, () -> db.inWriteTransaction(() -> {
+            db.update(sql);
+            return null;
+        }));
+    }
+
+    @Test
     void migratesLegacyAmountsWithoutLosingLinkedApplications() {
         db.inWriteTransaction(() -> {
+            db.update("PRAGMA user_version = 0");
             db.update("DROP TABLE vacancies");
             db.update("DROP TABLE candidates");
             db.update("""
