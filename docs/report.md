@@ -1,4 +1,22 @@
-# Отчёт о реализации и тестировании
+# Bridge360 — итоговый отчёт о реализации и тестировании
+
+## Команда
+
+| Сведения | Значение |
+|---|---|
+| Номер по таблице регистрации | _Заполнить_ |
+| Название команды | _Заполнить_ |
+| ФИО тимлида | _Заполнить_ |
+| ФИО всех участников | _Заполнить_ |
+
+## Решение и материалы
+
+Сервис сопровождает найм от создания вакансии до выхода кандидата и закрытия вакансии. Рекрутер подбирает и предлагает кандидатов, компания принимает решения по своим вакансиям. REST API работает на Java 17 и встроенном `HttpServer`. SQLite хранит карточки, историю решений и чек-листы. Подтверждение офера и создание пунктов релокации выполняются в одной транзакции.
+
+- [Репозиторий проекта](https://github.com/nick-kalash777/hakaton) · [Сборка, запуск и исходные данные](../README.md)
+- [Архитектура и модель данных](architecture.md) · [Схема SQLite](../src/main/resources/schema.sql) · [Стартовые записи](../src/main/resources/seed.sql)
+- [Справочник API](api.md) · [Сценарии проверки и ответы](examples.md) · [Тела запросов](../examples/)
+- [Исходный код](../src/main/java/ru/hackathon/hiring/) · [Автотесты](../src/test/java/ru/hackathon/hiring/) · [Результаты тестов](#результаты-тестов)
 
 ## Что реализовано
 
@@ -14,37 +32,30 @@
 
 ## Результаты тестов
 
-Запуск: `.\mvnw.cmd clean package`
+Запуск: `./mvnw clean package` (macOS, OpenJDK 25.0.1). Команда для Windows: `.\mvnw.cmd clean package`.
 
 ```text
-[INFO] Tests run: 32, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.336 s -- in ru.hackathon.hiring.AccessTest
-[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.196 s -- in ru.hackathon.hiring.AdditionalTasksTest
-[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.608 s -- in ru.hackathon.hiring.AnalyticsAndRestartTest
-[INFO] Tests run: 38, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.648 s -- in ru.hackathon.hiring.CreationTest
-[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.056 s -- in ru.hackathon.hiring.domain.CandidateMatcherTest
-[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.008 s -- in ru.hackathon.hiring.domain.JobApplicationTest
-[INFO] Tests run: 24, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.011 s -- in ru.hackathon.hiring.HiringProcessTest
-[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.244 s -- in ru.hackathon.hiring.MatchingTest
-[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.090 s -- in ru.hackathon.hiring.persistence.DatabaseTest
-[INFO] Tests run: 125, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 157, Failures: 0, Errors: 0, Skipped: 0
 [INFO] BUILD SUCCESS
 ```
 
 Что проверяется:
+- `JsonValidationTest` — проверка необязательного тела перед сменой статусов, отклонение повторяющихся ключей, сохранность данных и прав доступа после ошибок.
 - `CreationTest` — создание вакансий и кандидатов, валидация полей, нормализация сумм и пробелов.
 - `MatchingTest`, `CandidateMatcherTest` — расчёт баллов по `V1`/`V2`, объяснения критериев и сортировка при равных оценках.
 - `HiringProcessTest`, `JobApplicationTest` — цепочка статусов, отказ с причиной, запрет пропусков этапов, откат офера при сбое создания чек-листа, повторные отметки чек-листа и запрет переходов после закрытия вакансии.
-- `AccessTest` — права ролей, изоляция компаний, невалидные URL и `405 Method Not Allowed`.
-- `AnalyticsAndRestartTest` — сводная аналитика, сохранение данных после перезапуска и параллельные запросы.
-- `DatabaseTest` — откат транзакций, внешние ключи и однократная загрузка `seed.sql`.
+- `AccessTest` — права ролей, изоляция компаний, повторяющиеся заголовки, кодирование сегментов URL и `405 Method Not Allowed`.
+- `AnalyticsAndRestartTest` — сводка на каждом этапе найма, независимость кодов от локали, сохранение созданных карточек и продолжение нумерации после перезапуска, параллельные запросы.
+- `DatabaseTest` — откат транзакций, внешние ключи, проверка данных при прямой записи SQL, обновление схемы с сохранением связей и однократная загрузка `seed.sql`.
 - `AdditionalTasksTest` — выгрузка CSV и подсчёт предложений по вакансиям.
 
-В негативных тестах проверяется, что при ошибке состояние БД не меняется.
+В негативных HTTP-тестах сравниваются снимки шести таблиц до и после ошибки. Строки упорядочены по первичным ключам, границы столбцов и SQL `NULL` сохраняются.
+
+Дополнительно на Java 17 проверены быстрая демонстрация и разделы 1–14 [примеров](examples.md), включая содержимое скачанного CSV и совпадение шести ответов после перезапуска JVM.
 
 ## Ограничения
 
 - Авторизация упрощена до заголовков `X-Role` и `X-Company-Id`.
 - Список компаний предзаполнен в `seed.sql`, API для создания компаний нет.
 - Редактирование и удаление вакансий и кандидатов не реализованы.
-- Суммы зарплат и бюджетов ограничены `10^12` и точностью до 6 знаков после запятой.
 - Используется файловый SQLite в режиме WAL — для локального запуска достаточно, для многосерверного продакшена нужна внешняя СУБД (например, PostgreSQL).

@@ -7,9 +7,6 @@ import java.math.BigDecimal;
 
 final class Validation {
 
-    private static final BigDecimal MAX_SALARY = new BigDecimal("1000000000000");
-    private static final int MAX_SALARY_SCALE = 6;
-
     private Validation() {
     }
 
@@ -56,13 +53,11 @@ final class Validation {
         if (value == null || value.signum() <= 0) {
             throw new ValidationException("Поле " + field + " обязательно и должно быть положительным числом");
         }
-        if (value.compareTo(MAX_SALARY) > 0) {
-            throw new ValidationException("Поле " + field + " превышает допустимый предел");
+        // Keep large exponents compact instead of allocating a string of zeroes.
+        if (value.scale() < 0) {
+            return value;
         }
         BigDecimal normalized = value.stripTrailingZeros();
-        if (normalized.scale() > MAX_SALARY_SCALE) {
-            throw new ValidationException("Поле " + field + " содержит слишком много знаков после запятой");
-        }
         return normalized.scale() < 0 ? normalized.setScale(0) : normalized;
     }
 }

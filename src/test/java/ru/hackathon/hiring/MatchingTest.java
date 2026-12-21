@@ -2,6 +2,8 @@ package ru.hackathon.hiring;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -36,7 +38,7 @@ class MatchingTest extends ApiTestBase {
     @Test
     void matchesSpecializationWithNonBreakingSpaces() {
         ApiResponse created = post(RECRUITER, "/candidates", """
-                {"name":"Пётр","specialization":"\\u00a0Java\\u00a0","experience_years":4,"salary_expectation":150000}""");
+                {"name":"Пётр","specialization":"\\u0085\\u00a0Java\\u00a0\\u0085","experience_years":4,"salary_expectation":150000}""");
         assertEquals(201, created.status());
         assertEquals("Java", created.text("/specialization"));
 
@@ -51,28 +53,44 @@ class MatchingTest extends ApiTestBase {
         fail("Созданный кандидат отсутствует в подборе");
     }
 
-    @Test
-    void explainsEveryCriterion() {
-        for (String vacancyId : List.of("V1", "V2")) {
-            ApiResponse response = get(RECRUITER, "/vacancies/" + vacancyId + "/matches");
-            assertEquals(200, response.status());
-            JsonNode matches = response.json();
-            assertTrue(matches.isArray());
-            assertEquals(3, matches.size());
-            for (JsonNode match : matches) {
-                JsonNode criteria = match.path("criteria");
-                assertTrue(criteria.isArray());
-                assertEquals(3, criteria.size());
-                assertEquals(List.of("specialization", "experience", "salary"), criteria.findValuesAsText("criterion"));
-                for (JsonNode criterion : criteria) {
-                    JsonNode explanation = criterion.path("explanation");
-                    assertTrue(explanation.isTextual() && !explanation.textValue().isBlank(), criterion::toString);
-                }
-            }
-        }
+    @ParameterizedTest
+    @CsvSource({
+        "V1, K1, 1, 1, 1",
+        "V1, K2, 1, 0, 1",
+        "V1, K3, 0, 0, 0",
+        "V2, K1, 0, 1, 0",
+        "V2, K2, 0, 0, 0",
+        "V2, K3, 1, 0, 0"
+    })
+    void explainsEveryCriterion(String vacancyId, String candidateId, int specialization, int experience, int salary) {
+        ApiResponse response = get(RECRUITER, "/vacancies/" + vacancyId + "/matches");
+        assertEquals(200, response.status());
+        var matches = response.json();
+        assertTrue(matches.isArray());
+        assertEquals(3, matches.size());
+        var match = matches.valueStream()
+                .filter(row -> candidateId.equals(row.at("/candidate/candidate_id").asText()))
+                .findFirst().orElseThrow();
+        var criteria = match.path("criteria");
+        assertEquals(3, criteria.size());
+        assertEquals(List.of("specialization", "experience", "salary"), criteria.findValuesAsText("criterion"));
+        assertEquals(List.of(specialization, experience, salary),
+                criteria.valueStream().map(row -> row.path("score").asInt(-1)).toList());
 
-        JsonNode secondV1Criteria = get(RECRUITER, "/vacancies/V1/matches").json().at("/1/criteria");
-        assertEquals(List.of("1", "0", "1"), secondV1Criteria.findValuesAsText("score"));
+        var vacancy = get(RECRUITER, "/vacancies/" + vacancyId);
+        var candidate = get(RECRUITER, "/candidates/" + candidateId);
+        String required = vacancy.text("/specialization");
+        assertEquals(specialization == 1 ? "Специализация совпадает: " + required
+                        : "Специализации различаются: требуется " + required + ", у кандидата " + candidate.text("/specialization"),
+                criteria.at("/0/explanation").asText());
+        assertEquals((experience == 1 ? "Опыта достаточно" : "Опыта недостаточно")
+                        + ": минимум " + vacancy.text("/min_experience_years")
+                        + ", у кандидата " + candidate.text("/experience_years"),
+                criteria.at("/1/explanation").asText());
+        assertEquals((salary == 1 ? "Ожидания в пределах бюджета" : "Ожидания превышают бюджет")
+                        + ": бюджет " + vacancy.text("/salary_budget_max")
+                        + ", ожидания " + candidate.text("/salary_expectation"),
+                criteria.at("/2/explanation").asText());
     }
 
     private List<String> ranking(String vacancyId) {

@@ -26,6 +26,6 @@ public final class TextNormalizer {
     }
 
     private static boolean isBlankCodePoint(int codePoint) {
-        return Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint);
+        return codePoint == 0x0085 || Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint);
     }
 }

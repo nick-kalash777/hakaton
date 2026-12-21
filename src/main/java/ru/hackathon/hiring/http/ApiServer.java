@@ -88,10 +88,11 @@ public final class ApiServer implements AutoCloseable {
     private Response dispatch(HttpExchange exchange, byte[] body) {
         String method = exchange.getRequestMethod();
         String rawPath = exchange.getRequestURI().getRawPath();
+        String[] segments = Route.pathSegments(rawPath);
         List<String> allowedMethods = new ArrayList<>();
 
         for (Route route : routes) {
-            Optional<Map<String, String>> params = route.matchPath(rawPath);
+            Optional<Map<String, String>> params = route.matchPath(segments);
             if (params.isEmpty()) {
                 continue;
             }

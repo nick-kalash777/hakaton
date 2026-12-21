@@ -35,7 +35,7 @@ public final class VacancyRepository {
                 vacancy.title(),
                 vacancy.specialization(),
                 vacancy.minExperienceYears(),
-                vacancy.salaryBudgetMax().toPlainString(),
+                vacancy.salaryBudgetMax().toString(),
                 Database.toDbValue(vacancy.status()));
     }
 
