@@ -19,6 +19,18 @@ class AccessTest extends ApiTestBase {
     }
 
     @Test
+    void rejectsAmbiguousIdentityBeforeWriting() {
+        String vacancy = """
+                {"title":"QA","specialization":"QA","min_experience_years":0,"salary_budget_max":1}""";
+        assertRejectedWithoutChanges(400, C1, "POST", "/vacancies", vacancy, "X-Company-Id", "C2");
+        assertRejectedWithoutChanges(400, C2, "POST", "/vacancies", vacancy, "x-company-id", "C1");
+        assertRejectedWithoutChanges(400, C1, "POST", "/vacancies", vacancy, "X-Company-Id", "C1");
+        assertRejectedWithoutChanges(400, "company:C1, C2", "POST", "/vacancies", vacancy);
+        assertRejectedWithoutChanges(400, C1, "POST", "/vacancies", vacancy, "X-Role", "recruiter");
+        assertRejectedWithoutChanges(400, RECRUITER, "POST", "/vacancies", vacancy, "X-Role", "company");
+    }
+
+    @Test
     void listsOnlyVisibleVacancies() {
         assertEquals(List.of("V1", "V2"), vacancyIds(RECRUITER));
         assertEquals(List.of("V1"), vacancyIds(C1));

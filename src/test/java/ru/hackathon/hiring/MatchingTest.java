@@ -36,7 +36,7 @@ class MatchingTest extends ApiTestBase {
     @Test
     void matchesSpecializationWithNonBreakingSpaces() {
         ApiResponse created = post(RECRUITER, "/candidates", """
-                {"name":"Пётр","specialization":"\\u00a0Java\\u00a0","experience_years":4,"salary_expectation":150000}""");
+                {"name":"Пётр","specialization":"\\u0085\\u00a0Java\\u00a0\\u0085","experience_years":4,"salary_expectation":150000}""");
         assertEquals(201, created.status());
         assertEquals("Java", created.text("/specialization"));
 

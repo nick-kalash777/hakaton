@@ -44,8 +44,8 @@ public final class CandidateMatcher {
     }
 
     CriterionResult evaluateSalary(Vacancy vacancy, Candidate candidate) {
-        String values = "бюджет " + vacancy.salaryBudgetMax().toPlainString()
-                + ", ожидания " + candidate.salaryExpectation().toPlainString();
+        String values = "бюджет " + vacancy.salaryBudgetMax()
+                + ", ожидания " + candidate.salaryExpectation();
         if (candidate.salaryExpectation().compareTo(vacancy.salaryBudgetMax()) <= 0) {
             return new CriterionResult("salary", 1, "Ожидания в пределах бюджета: " + values);
         }

@@ -2,10 +2,13 @@ package ru.hackathon.hiring;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -27,6 +30,25 @@ class AnalyticsAndRestartTest extends ApiTestBase {
         assertEquals(200, post(C1, "/applications/A2/reject", "{\"reason\":\"Мало опыта\"}").status());
         propose("V2", "K3");
         assertEquals(200, post(RECRUITER, "/vacancies/V1/close").status());
+    }
+
+    @Test
+    @ResourceLock(Resources.LOCALE)
+    void usesStableStatusAndRoleCodesUnderTurkishLocale() throws IOException {
+        Locale previous = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            restartServer();
+            assertEquals(200, post(C2, "/applications/A3/accept").status());
+            assertEquals("offer_confirmed", post(C2, "/applications/A3/confirm-offer").text("/status"));
+            var history = get(C2, "/applications/A3/history");
+            assertEquals("recruiter", history.text("/0/actor_role"));
+            assertEquals("offer_confirmed", history.text("/2/to_status"));
+            assertEquals("1", get(C2, "/analytics/summary").text("/applications/offer_confirmed"));
+            assertTrue(get(C2, "/vacancies/V2/applications/csv").body().contains("\"offer_confirmed\""));
+        } finally {
+            Locale.setDefault(previous);
+        }
     }
 
     @Test

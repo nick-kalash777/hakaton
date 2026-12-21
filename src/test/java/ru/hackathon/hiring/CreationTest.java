@@ -2,8 +2,10 @@ package ru.hackathon.hiring;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -56,6 +58,31 @@ class CreationTest extends ApiTestBase {
     }
 
     @ParameterizedTest
+    @CsvSource({
+        "1000000000001, 1000000000001.0000001, 0",
+        "1000000000001.0000001, 1000000000001, 1",
+        "0.0000001, 0.00000010, 1",
+        "1e-500, 2e-500, 0",
+        "1e500, 1e500, 1"
+    })
+    void preservesAndComparesPositiveAmountsExactly(String budget, String salary, int salaryScore) {
+        assertEquals(201, post(C1, "/vacancies", """
+                {"title":"QA","specialization":"QA","min_experience_years":0,"salary_budget_max":%s}"""
+                .formatted(budget)).status());
+        assertEquals(201, post(RECRUITER, "/candidates", """
+                {"name":"A","specialization":"QA","experience_years":0,"salary_expectation":%s}"""
+                .formatted(salary)).status());
+        assertEquals(0, new BigDecimal(budget).compareTo(new BigDecimal(
+                rows("SELECT salary_budget_max FROM vacancies WHERE vacancy_id='V3'").get(0))));
+        assertEquals(0, new BigDecimal(salary).compareTo(new BigDecimal(
+                rows("SELECT salary_expectation FROM candidates WHERE candidate_id='K4'").get(0))));
+        var matches = get(RECRUITER, "/vacancies/V3/matches").json();
+        var candidate = matches.valueStream()
+                .filter(row -> "K4".equals(row.at("/candidate/candidate_id").asText())).findFirst().orElseThrow();
+        assertEquals(salaryScore, candidate.at("/criteria/2/score").asInt(-1));
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {
         "",
         "null",
@@ -76,8 +103,8 @@ class CreationTest extends ApiTestBase {
         "{\"title\":\"A\",\"specialization\":\"Go\",\"min_experience_years\":1}",
         "{\"title\":\"A\",\"specialization\":\"Go\",\"min_experience_years\":1,\"salary_budget_max\":0}",
         "{\"title\":\"A\",\"specialization\":\"Go\",\"min_experience_years\":1,\"salary_budget_max\":\"100000\"}",
-        "{\"title\":\"A\",\"specialization\":\"Go\",\"min_experience_years\":1,\"salary_budget_max\":10000000000000}",
-        "{\"title\":\"A\",\"specialization\":\"Go\",\"min_experience_years\":1,\"salary_budget_max\":0.0000001}",
+        "{\"title\":\"A\",\"specialization\":\"Go\",\"min_experience_years\":1,\"salary_budget_max\":-0.0000001}",
+        "{\"title\":\"\\u0085\",\"specialization\":\"Go\",\"min_experience_years\":1,\"salary_budget_max\":1}",
         "{\"title\":\"A\",\"specialization\":\"Go\",\"min_experience_years\":1,\"salary_budget_max\":1} {}"
     })
     void rejectsInvalidVacancy(String body) {
@@ -98,7 +125,8 @@ class CreationTest extends ApiTestBase {
         "{\"name\":\"A\",\"specialization\":\"Go\",\"experience_years\":2.5,\"salary_expectation\":1}",
         "{\"name\":\"A\",\"specialization\":\"Go\",\"experience_years\":1}",
         "{\"name\":\"A\",\"specialization\":\"Go\",\"experience_years\":1,\"salary_expectation\":-5}",
-        "{\"name\":\"A\",\"specialization\":\"Go\",\"experience_years\":1,\"salary_expectation\":10000000000000}"
+        "{\"name\":\"A\",\"specialization\":\"Go\",\"experience_years\":1,\"salary_expectation\":0}",
+        "{\"name\":\"\\u0085\",\"specialization\":\"Go\",\"experience_years\":1,\"salary_expectation\":1}"
     })
     void rejectsInvalidCandidate(String body) {
         assertRejectedWithoutChanges(400, RECRUITER, "POST", "/candidates", body);

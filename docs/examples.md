@@ -409,3 +409,49 @@ curl.exe -sS -H "X-Role: recruiter" http://localhost:8080/vacancies/V1/applicati
 ## 13. Сохранность после перезапуска
 
 После перезапуска сервиса (`java -jar target/hiring-service.jar`) запросы `GET /vacancies`, `GET /applications/A1/history` и `GET /applications/A1/checklist` вернут те же данные.
+
+## 14. Независимая проверка переходов после закрытия
+
+Здесь A2 остаётся в `proposed`. Для этого сценария остановите предыдущий процесс и запустите сервис из корня проекта в отдельном окне PowerShell с новым файлом БД:
+
+```powershell
+$env:DB_PATH = "data/freeze-$([guid]::NewGuid()).db"
+java -jar target/hiring-service.jar
+```
+
+В другом окне из корня проекта создайте две кандидатуры и подтвердите офер только для A1:
+
+```powershell
+curl.exe -sS -X POST -H "X-Role: recruiter" -H "Content-Type: application/json" -d "@examples/proposal-v1-k1.json" http://localhost:8080/applications
+curl.exe -sS -X POST -H "X-Role: recruiter" -H "Content-Type: application/json" -d "@examples/proposal-v1-k2.json" http://localhost:8080/applications
+curl.exe -sS -X POST -H "X-Role: company" -H "X-Company-Id: C1" http://localhost:8080/applications/A1/accept
+curl.exe -sS -X POST -H "X-Role: company" -H "X-Company-Id: C1" http://localhost:8080/applications/A1/confirm-offer
+curl.exe -sS -X PATCH -H "X-Role: recruiter" -H "Content-Type: application/json" -d "@examples/completed.json" http://localhost:8080/applications/A1/checklist/visa
+curl.exe -sS -H "X-Role: company" -H "X-Company-Id: C1" http://localhost:8080/applications/A2/history
+```
+
+Ожидаются два `201`, затем четыре `200`. У A1 статус `offer_confirmed`, `visa.completed=true`. Сохраните ответ истории A2: одно событие `null → proposed` от `recruiter`.
+
+```powershell
+curl.exe -sS -X POST -H "X-Role: recruiter" http://localhost:8080/applications/A1/start
+curl.exe -sS -X POST -H "X-Role: recruiter" http://localhost:8080/vacancies/V1/close
+curl.exe -sS -i -X POST -H "X-Role: company" -H "X-Company-Id: C1" http://localhost:8080/applications/A2/accept
+```
+
+Выход и закрытие успешны (`200`). Принятие A2 было бы допустимо на открытой вакансии, но теперь возвращает `409`:
+
+```json
+{"error":{"code":"conflict","message":"Вакансия V1 закрыта"}}
+```
+
+Проверьте состояние после ошибки и повторите отметку визы:
+
+```powershell
+curl.exe -sS -H "X-Role: company" -H "X-Company-Id: C1" http://localhost:8080/vacancies/V1/applications
+curl.exe -sS -H "X-Role: company" -H "X-Company-Id: C1" http://localhost:8080/applications/A2/history
+curl.exe -sS -H "X-Role: recruiter" http://localhost:8080/applications/A1/checklist
+curl.exe -sS -X PATCH -H "X-Role: recruiter" -H "Content-Type: application/json" -d "@examples/completed.json" http://localhost:8080/applications/A1/checklist/visa
+curl.exe -sS -H "X-Role: recruiter" http://localhost:8080/applications/A1/checklist
+```
+
+Все ответы — `200`. В списке A1 — `started`, A2 — `proposed`. История A2 совпадает с исходной, включая `changed_at`. Оба ответа чек-листа одинаковы: четыре пункта, только `visa` отмечен.

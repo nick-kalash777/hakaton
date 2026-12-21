@@ -15,14 +15,12 @@ public final class ActorResolver {
     }
 
     Actor resolve(Headers headers) {
-        String rawRole = headers.getFirst("X-Role");
-        String role = rawRole != null ? rawRole.strip() : null;
+        String role = singleValue(headers, "X-Role");
+        String companyId = singleValue(headers, "X-Company-Id");
         if ("recruiter".equals(role)) {
             return Actor.recruiter();
         }
         if ("company".equals(role)) {
-            String rawCompanyId = headers.getFirst("X-Company-Id");
-            String companyId = rawCompanyId != null ? rawCompanyId.strip() : null;
             if (companyId == null || companyId.isEmpty()) {
                 throw new ValidationException("Для роли company нужен заголовок X-Company-Id");
             }
@@ -32,5 +30,16 @@ public final class ActorResolver {
             return Actor.company(companyId);
         }
         throw new ValidationException("Заголовок X-Role должен быть recruiter или company");
+    }
+
+    private static String singleValue(Headers headers, String name) {
+        var values = headers.get(name);
+        if (values == null) {
+            return null;
+        }
+        if (values.size() != 1 || values.get(0).contains(",")) {
+            throw new ValidationException("Заголовок " + name + " должен содержать одно значение без повторов");
+        }
+        return values.get(0).strip();
     }
 }

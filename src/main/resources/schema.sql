@@ -9,7 +9,9 @@ CREATE TABLE IF NOT EXISTS vacancies (
     title TEXT NOT NULL CHECK (length(trim(title)) > 0),
     specialization TEXT NOT NULL CHECK (length(trim(specialization)) > 0),
     min_experience_years INTEGER NOT NULL CHECK (min_experience_years >= 0),
-    salary_budget_max TEXT NOT NULL CHECK (CAST(salary_budget_max AS REAL) > 0),
+    salary_budget_max TEXT NOT NULL CHECK (
+        json_valid(salary_budget_max) AND ltrim(salary_budget_max, '0.') GLOB '[1-9]*'
+    ),
     status TEXT NOT NULL CHECK (status IN ('open', 'closed'))
 );
 
@@ -18,7 +20,9 @@ CREATE TABLE IF NOT EXISTS candidates (
     name TEXT NOT NULL CHECK (length(trim(name)) > 0),
     specialization TEXT NOT NULL CHECK (length(trim(specialization)) > 0),
     experience_years INTEGER NOT NULL CHECK (experience_years >= 0),
-    salary_expectation TEXT NOT NULL CHECK (CAST(salary_expectation AS REAL) > 0)
+    salary_expectation TEXT NOT NULL CHECK (
+        json_valid(salary_expectation) AND ltrim(salary_expectation, '0.') GLOB '[1-9]*'
+    )
 );
 
 CREATE TABLE IF NOT EXISTS applications (

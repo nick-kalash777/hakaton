@@ -72,7 +72,7 @@ abstract class ApiTestBase {
         return send(actor, "PATCH", path, body);
     }
 
-    ApiResponse send(String actor, String method, String path, String body) {
+    ApiResponse send(String actor, String method, String path, String body, String... extraHeaders) {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + server.port() + path))
                 .method(method, HttpRequest.BodyPublishers.ofString(body));
         if (!body.isEmpty()) {
@@ -85,6 +85,9 @@ abstract class ApiTestBase {
         if (identity.length > 1) {
             request.header("X-Company-Id", identity[1]);
         }
+        if (extraHeaders.length > 0) {
+            request.headers(extraHeaders);
+        }
         try {
             HttpResponse<String> response = CLIENT.send(request.build(), HttpResponse.BodyHandlers.ofString());
             return new ApiResponse(response.statusCode(), response.headers(), response.body());
@@ -93,9 +96,10 @@ abstract class ApiTestBase {
         }
     }
 
-    void assertRejectedWithoutChanges(int status, String actor, String method, String path, String body) {
+    void assertRejectedWithoutChanges(int status, String actor, String method, String path, String body,
+            String... extraHeaders) {
         List<String> before = databaseSnapshot();
-        ApiResponse response = send(actor, method, path, body);
+        ApiResponse response = send(actor, method, path, body, extraHeaders);
         assertEquals(status, response.status(), method + " " + path + " " + body + " -> " + response.body());
         assertFalse(response.json().at("/error/message").asText().isBlank());
         assertEquals(before, databaseSnapshot());

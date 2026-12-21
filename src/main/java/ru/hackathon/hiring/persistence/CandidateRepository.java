@@ -31,7 +31,7 @@ public final class CandidateRepository {
                 candidate.name(),
                 candidate.specialization(),
                 candidate.experienceYears(),
-                candidate.salaryExpectation().toPlainString());
+                candidate.salaryExpectation().toString());
     }
 
     public Optional<Candidate> findById(String candidateId) {

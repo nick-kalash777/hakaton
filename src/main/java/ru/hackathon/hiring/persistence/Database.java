@@ -36,7 +36,22 @@ public final class Database {
     public void initialize() {
         enableWalMode();
         inWriteTransaction(() -> {
+            boolean legacyAmounts = exists("""
+                    SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'vacancies'
+                    AND sql LIKE '%CAST(salary_budget_max AS REAL)%'
+                    """);
+            if (legacyAmounts) {
+                update("PRAGMA defer_foreign_keys = ON");
+                update("CREATE TEMP TABLE old_vacancies AS SELECT * FROM vacancies");
+                update("CREATE TEMP TABLE old_candidates AS SELECT * FROM candidates");
+                update("DROP TABLE vacancies");
+                update("DROP TABLE candidates");
+            }
             runSqlScript("/schema.sql");
+            if (legacyAmounts) {
+                update("INSERT INTO vacancies SELECT * FROM old_vacancies");
+                update("INSERT INTO candidates SELECT * FROM old_candidates");
+            }
             if (!exists("SELECT 1 FROM companies LIMIT 1")) {
                 runSqlScript("/seed.sql");
             }

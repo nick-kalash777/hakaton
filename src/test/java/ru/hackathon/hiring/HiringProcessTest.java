@@ -74,6 +74,7 @@ class HiringProcessTest extends ApiTestBase {
         "{\"reason\":\"\"}",
         "{\"reason\":\"  \"}",
         "{\"reason\":\"\\u00a0\"}",
+        "{\"reason\":\"\\u0085\"}",
         "{\"reason\":\"\\u202f\"}",
         "{\"reason\":\"\\u0000\"}",
         "{\"reason\":\"\\ud800\"}",
