@@ -14,23 +14,15 @@
 
 ## Результаты тестов
 
-Запуск: `.\mvnw.cmd clean package`
+Запуск: `./mvnw clean package` (macOS, OpenJDK 25.0.1). Команда для Windows: `.\mvnw.cmd clean package`.
 
 ```text
-[INFO] Tests run: 32, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.336 s -- in ru.hackathon.hiring.AccessTest
-[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.196 s -- in ru.hackathon.hiring.AdditionalTasksTest
-[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.608 s -- in ru.hackathon.hiring.AnalyticsAndRestartTest
-[INFO] Tests run: 38, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.648 s -- in ru.hackathon.hiring.CreationTest
-[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.056 s -- in ru.hackathon.hiring.domain.CandidateMatcherTest
-[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.008 s -- in ru.hackathon.hiring.domain.JobApplicationTest
-[INFO] Tests run: 24, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.011 s -- in ru.hackathon.hiring.HiringProcessTest
-[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.244 s -- in ru.hackathon.hiring.MatchingTest
-[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.090 s -- in ru.hackathon.hiring.persistence.DatabaseTest
-[INFO] Tests run: 125, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 128, Failures: 0, Errors: 0, Skipped: 0
 [INFO] BUILD SUCCESS
 ```
 
 Что проверяется:
+- `JsonValidationTest` — проверка необязательного тела перед сменой статусов, отклонение повторяющихся ключей, сохранность данных и прав доступа после ошибок.
 - `CreationTest` — создание вакансий и кандидатов, валидация полей, нормализация сумм и пробелов.
 - `MatchingTest`, `CandidateMatcherTest` — расчёт баллов по `V1`/`V2`, объяснения критериев и сортировка при равных оценках.
 - `HiringProcessTest`, `JobApplicationTest` — цепочка статусов, отказ с причиной, запрет пропусков этапов, откат офера при сбое создания чек-листа, повторные отметки чек-листа и запрет переходов после закрытия вакансии.

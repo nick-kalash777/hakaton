@@ -1,6 +1,7 @@
 package ru.hackathon.hiring.http;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.StreamReadFeature;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.MapperFeature;
@@ -29,6 +30,7 @@ public final class JsonCodec {
             .addModule(new JavaTimeModule())
             .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
             .enable(EnumFeature.WRITE_ENUMS_TO_LOWERCASE)
+            .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
             .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
@@ -40,6 +42,15 @@ public final class JsonCodec {
                     .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail))
             .build();
 
+    void validateOptionalObject(Request request) {
+        if (request.body().length > 0) {
+            read(request, EmptyRequest.class);
+        }
+    }
+
+    private record EmptyRequest() {
+    }
+
     <T> T read(Request request, Class<T> type) {
         T value;
         try {
@@ -47,7 +58,7 @@ public final class JsonCodec {
         } catch (JsonMappingException e) {
             throw new ValidationException(describeMappingError(e));
         } catch (IOException e) {
-            throw new ValidationException("Тело запроса должно быть корректным JSON");
+            throw new ValidationException("Тело запроса должно быть корректным JSON без повторяющихся ключей");
         }
         if (value == null) {
             throw new ValidationException("Тело запроса должно быть JSON-объектом");

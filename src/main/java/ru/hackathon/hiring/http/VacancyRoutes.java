@@ -71,6 +71,7 @@ public final class VacancyRoutes {
     }
 
     private Response close(Request request) {
+        json.validateOptionalObject(request);
         return json.write(200, vacancies.close(request.actor(), request.path("id")));
     }
 }

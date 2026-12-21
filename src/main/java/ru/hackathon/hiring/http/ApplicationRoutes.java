@@ -36,6 +36,7 @@ public final class ApplicationRoutes {
     }
 
     private Response accept(Request request) {
+        json.validateOptionalObject(request);
         return json.write(200, applications.accept(request.actor(), request.path("id")));
     }
 
@@ -45,10 +46,12 @@ public final class ApplicationRoutes {
     }
 
     private Response confirmOffer(Request request) {
+        json.validateOptionalObject(request);
         return json.write(200, applications.confirmOffer(request.actor(), request.path("id")));
     }
 
     private Response start(Request request) {
+        json.validateOptionalObject(request);
         return json.write(200, applications.start(request.actor(), request.path("id")));
     }
 
